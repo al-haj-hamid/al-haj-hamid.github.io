@@ -600,7 +600,7 @@ function ext(name,sub){return `<span class="pc ext"><span class="gen inlaw">—<
    person sit above them in staggered tiers; the open child's own children sit above those. */
 const TK={};            // tree children: each person appears once, under the parent who is of the lineage
 function treeParent(p){ if(p.f&&P[p.f]&&!P[p.f].l&&P[p.f].gen!=null) return p.f; if(p.m&&P[p.m]&&!P[p.m].l&&P[p.m].gen!=null) return p.m; return null; }
-function isDeadAmongLiving(id){ const p=P[id]; if(!p||!p.d) return false; const sib=new Set([...(p.f?KIDS[p.f]||[]:[]),...(p.m?KIDS[p.m]||[]:[])]); for(const k of sib) if(k!==id&&!P[k].d&&!P[k].l) return true; return false; }  // deceased child among living siblings
+function isDeadAmongLiving(id){ const p=P[id]; if(!p||!p.d) return false; if(p.gen!=null&&p.gen<=2) return false; const sib=new Set([...(p.f?KIDS[p.f]||[]:[]),...(p.m?KIDS[p.m]||[]:[])]); for(const k of sib) if(k!==id&&!P[k].d&&!P[k].l) return true; return false; }  // deceased child among living siblings
 function kidsOf(id){return (KIDS[id]||[]).filter(k=>!P[k].l)}
 let OPEN=[ROOT_ID], SEL=null, svg, zoom, measureCtx, laid={}, firstFit=false;
 const PH=36, RH=50, TIER=54, GAP=12, LIFT=112;

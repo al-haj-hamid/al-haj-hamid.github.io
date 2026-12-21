@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="teal">#8E6239</color>
-    <color name="teal_dark">#4E3019</color>
+    <color name="teal">#0B939C</color>
+    <color name="teal_dark">#04525D</color>
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/teal</item>
         <item name="android:statusBarColor">@color/teal_dark</item>

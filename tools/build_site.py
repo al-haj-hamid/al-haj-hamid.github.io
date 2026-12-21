@@ -25,7 +25,7 @@ head = f'''<!doctype html>
 <meta charset="utf-8">
 <title>{title}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#6B4423">
+<meta name="theme-color" content="#0B939C">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -56,7 +56,7 @@ for f in ('icon-180.png', 'icon-192.png', 'icon-512.png'):
 (out / 'manifest.json').write_text(json.dumps({
     'name': APP_NAME, 'short_name': FAM['family'], 'lang': 'ar', 'dir': 'rtl',
     'start_url': './', 'scope': './', 'display': 'standalone',
-    'background_color': '#6B4423', 'theme_color': '#6B4423',
+    'background_color': '#0B939C', 'theme_color': '#0B939C',
     'icons': [{'src': 'icon-192.png', 'sizes': '192x192', 'type': 'image/png'},
               {'src': 'icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any maskable'}],
 }, ensure_ascii=False, indent=1), encoding='utf-8')

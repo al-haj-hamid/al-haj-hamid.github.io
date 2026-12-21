@@ -102,7 +102,6 @@ h2.sec{font-family:var(--f-display);font-size:1.25rem;margin:0 0 4px}
 .nd.sel rect.pill{stroke:#FFF6C9;stroke-width:3;filter:url(#glow)}
 .nd.me rect.pill{stroke:var(--gold);stroke-width:2.4}
 .dim .nd:not(.on):not(.near) rect.pill{opacity:.55}
-.nd.dead rect.pill{filter:brightness(.58) saturate(.75)}
 .nd.dead text{fill:#fff}
 .nd.root text{font-family:var(--f-display);font-size:22px;font-weight:700}
 .tfloat{position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:8px}
@@ -636,7 +635,8 @@ function linkPath(l){ const s=l.s,t=l.t, sy=s.y-s.h/2+4, ty=t.y+t.h/2, my=(sy+ty
 function strokeW(d){ return [11,7,4.6,3.4,2.6,2.1,1.8][Math.min(d-1,6)] }
 function onPath(){ const set=new Set(); if(!SEL) return set; for(const x of OPEN){ set.add(x); if(x===SELP) break; } set.add(SEL); return set; }
 let SELP=null;
-function nodeFill(d){ return d.id===ROOT_ID?'#052A30':`var(--g${Math.min(d.depth||P[d.id].gen||1,6)})` }  // colour by the chart being viewed: parent's generation + 1
+function darkHex(c,k=.58){ const m=/^#?([0-9a-f]{6})$/i.exec(String(c).trim()); if(!m) return c; const n=parseInt(m[1],16); let r=n>>16,g=n>>8&255,b=n&255; const y=.3*r+.59*g+.11*b; r=(y+(r-y)*.75)*k; g=(y+(g-y)*.75)*k; b=(y+(b-y)*.75)*k; return '#'+[r,g,b].map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join(''); }
+function nodeFill(d){ if(d.id===ROOT_ID) return '#052A30'; const v=`--g${Math.min(d.depth||P[d.id].gen||1,6)}`; if(isDeadAmongLiving(d.id)) return darkHex(getComputedStyle(document.documentElement).getPropertyValue(v)); return `var(${v})` }  // colour by the chart being viewed: parent's generation + 1
 function drawDeco(){
   const r=laid[ROOT_ID], y=r.y+r.h/2;
   const trunk=`M-30,${y} C-32,${y+70} -38,${y+150} -70,${y+215} L70,${y+215} C38,${y+150} 32,${y+70} 30,${y} Z`;

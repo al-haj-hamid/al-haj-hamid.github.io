@@ -1217,6 +1217,7 @@ function formSpouse(id,picked){
     // أزواج مسجلون من خارج العائلة قد يكونون الشخص المختار نفسه (مكررين)
     const dupsOf=(a,b)=>(P[a].s||[]).filter(x=>P[x]&&P[x].l&&x!==b&&!!P[x].g===!!P[b].g);
     const dups=[...dupsOf(id,picked).map(x=>[x,picked]),...dupsOf(picked,id).map(x=>[x,id])];
+    const nf=t=>String(t||'').trim().split(/\s+/)[0].replace(/[أإآ]/g,'ا').replace(/ة$/,'ه'), sameFirst=(a,b)=>nf(P[a].n)===nf(P[b].n);
     FORM.dups=dups.map(d=>d[0]);
     const into=P[picked].l&&(p.s||[]).includes(picked)?(p.s||[]).filter(x=>P[x]&&!P[x].l&&x!==picked&&!!P[x].g===!!P[picked].g):[];
     if(into.length) extra+=`<div class="fq"><p class="fl">هل ${esc(P[picked].n)} ${P[picked].g?'هي نفسها':'هو نفسه'} أحد ${p.g?'الأزواج':'الزوجات'} من العائلة؟</p>
@@ -1224,8 +1225,8 @@ function formSpouse(id,picked){
       <label class="fr"><input type="radio" name="fInto" value="" checked> <span>لا</span></label>
       <p class="fhint">إن اخترت «نعم» نُقل الأبناء إلى ${P[picked].g?'الزوجة':'الزوج'} من العائلة وأُخفي المكرر.</p></div>`;
     if(dups.length) extra+=`<div class="fq">${(()=>{const f=P[dups[0][0]].g;return `<p class="fl">${f?'مسجّلة':'مسجّل'} من قبل ${f?'زوجة':'زوج'} من خارج العائلة. ${f?'هل هي الشخص نفسه؟':'هل هو الشخص نفسه؟'}</p>`})()}
-      ${dups.map(([x,real])=>`<label class="fr"><input type="checkbox" class="fDup" value="${x}"> <span>نعم، <b>${esc(P[x].n)}</b> ${P[x].g?'زوجة':'زوج'} ${esc(shortName(real===picked?id:picked))} ${P[x].g?'هي نفسها':'هو نفسه'} ${esc(shortName(real))} <small>(${P[x].g?'أبناؤها':'أبناؤه'}: ${kidsTxt(kidsOf(x))})</small></span></label>`).join('')}
-      <p class="fhint">إن أشّرت «نعم» نُقل الأبناء إلى ${esc(shortName(dups[0][1]))} دفعة واحدة وأُخفي المكرر. وإن لم تؤشر سُجّل زواجًا آخر ولم يتحرك أحد.</p></div>`;
+      ${dups.map(([x,real])=>`<label class="fr"><input type="checkbox" class="fDup" value="${x}"${sameFirst(x,real)?' checked':''}> <span>نعم، <b>${esc(P[x].n)}</b> ${P[x].g?'زوجة':'زوج'} ${esc(shortName(real===picked?id:picked))} ${P[x].g?'هي نفسها':'هو نفسه'} ${esc(shortName(real))} <small>(${P[x].g?'أبناؤها':'أبناؤه'}: ${kidsTxt(kidsOf(x))})</small></span></label>`).join('')}
+      <p class="fhint">أشّرنا «نعم» تلقائيًا حين يتطابق الاسم الأول؛ أزل العلامة إن كان شخصًا آخر. إن أشّرت «نعم» نُقل الأبناء إلى ${esc(shortName(dups[0][1]))} دفعة واحدة وأُخفي المكرر. وإن لم تؤشر سُجّل زواجًا آخر ولم يتحرك أحد.</p></div>`;
     // أبناء أحد الزوجين ليس لهم والد آخر مسجل
     const orphans=(a,b)=>kidsOf(a).filter(k=>!P[k][P[b].g?'m':'f']);
     const ok=[...orphans(id,picked),...orphans(picked,id)];

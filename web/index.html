@@ -266,6 +266,7 @@ button.brand{background:none;border:0;padding:0;color:inherit;font:inherit;text-
 .frow{display:flex;gap:18px}.fcol{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
 .fr{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
 .fsec{margin:14px 0 6px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22)}.fsec:first-of-type{border-top:0;padding-top:0}.fsh{margin:0 0 6px;font-family:var(--f-head,inherit);font-size:17px;color:#F3DDA6}
+.lgd{margin:16px 0 6px;font-size:14px;color:#F3DDA6;border-bottom:1px solid rgba(255,255,255,.2);padding-bottom:4px}.lg{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.12)}.lgi{flex:none;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:14px}.lgt b{display:block;font-weight:600;font-size:14px;line-height:1.5}.lgt small{opacity:.75;font-size:12px}
 .fq{margin:12px 0;padding:10px 12px;border:1px solid rgba(255,255,255,.18);border-radius:12px}.fq small{opacity:.75}
 .fr input{width:18px;height:18px;accent-color:#F3DDA6}
 .btn.wide{width:100%;margin-top:14px;padding:12px;font-size:1rem}
@@ -1090,12 +1091,29 @@ function supLogin(){
     <p id="fMsg" class="fmsg"></p><button class="btn wide" type="button" id="fLogin">دخول</button>`);
   setTimeout(()=>{ const x=$('#fCode'); if(x) x.focus(); },50);
 }
+function supLog(){
+  openForm('سجل التعديلات','<p class="fhint">جارٍ التحميل…</p>');
+  supPost({op:'log',n:300}).then(r=>{
+    if(!r.ok) return openForm('سجل التعديلات',`<p class="fmsg bad">${esc(r.error||'تعذّر التحميل.')}</p>`);
+    if(!r.items.length) return openForm('سجل التعديلات','<p class="fhint">لا تعديلات بعد.</p>');
+    const day=d=>d.toLocaleDateString('ar-SA-u-ca-gregory-nu-arab',{weekday:'long',day:'numeric',month:'long'});
+    const tm=d=>d.toLocaleTimeString('ar-SA-u-nu-arab',{hour:'numeric',minute:'2-digit'});
+    let h='', cur='';
+    for(const it of r.items){ const d=new Date(it.t), k=isNaN(d)?'':d.toDateString();
+      if(k!==cur){ cur=k; h+=`<h4 class="lgd">${isNaN(d)?'':day(d)}</h4>`; }
+      const what=it.what.replace(/^من التطبيق:\s*/,'').replace(/\s*\(P\d+\)/g,'');
+      const ic=/^أُضيف/.test(what)?'＋':/^أُخفي/.test(what)?'－':/^زواج/.test(what)?'⚭':/^رُبط|وُحِّد/.test(what)?'⇄':/^نشر/.test(what)?'⟳':'✎';
+      h+=`<div class="lg"><span class="lgi">${ic}</span><div class="lgt"><b>${esc(what)}</b><small>${esc(it.by)}${isNaN(d)?'':' · '+tm(d)}</small></div></div>`; }
+    openForm('سجل التعديلات',`<p class="fhint">آخر ${r.items.length} عملية، الأحدث أولًا.</p>${h}`);
+  }).catch(()=>openForm('سجل التعديلات','<p class="fmsg bad">تعذّر الاتصال. تأكد من الإنترنت.</p>'));
+}
 function supMenu(){
   openForm('وضع المشرف: '+SUP.name,`<div class="fmenu">
     <button class="res" type="button" data-sm="add"><span class="tx"><span class="nm">إضافة مولود</span><span class="ch">ابحث عن الأب أو الأم، ثم اكتب اسم المولود</span></span></button>
     <button class="res" type="button" data-sm="edit"><span class="tx"><span class="nm">تعديل بيانات شخص</span><span class="ch">الاسم، الجنس، الوفاة</span></span></button>
     <button class="res" type="button" data-sm="spouse"><span class="tx"><span class="nm">إضافة زواج</span><span class="ch">زوج أو زوجة من العائلة أو من خارجها</span></span></button>
     <button class="res" type="button" data-sm="hide"><span class="tx"><span class="nm">إخفاء شخص</span><span class="ch">بدل الحذف، ويمكن إرجاعه من الجدول</span></span></button>
+    <button class="res" type="button" id="fLog"><span class="tx"><span class="nm">سجل التعديلات</span><span class="ch">من عدّل ماذا ومتى</span></span></button>
     ${isChief()?`<button class="res mg" type="button" id="fManage"><span class="tx"><span class="nm">إدارة المشرفين</span><span class="ch">إضافة مشرف، إيقافه، تغيير رمزه</span></span></button>`:''}
   </div><button class="btn ghost wide" type="button" id="fLogout">خروج من وضع المشرف</button>`);
   // the role may have changed in the sheet since login: refresh it quietly
@@ -1252,6 +1270,7 @@ document.addEventListener('click',e=>{
   if(t.name==='fO'){ const x=$('#fOName'); if(x) x.hidden=t.value!=='new'; if(t.value==='new') setTimeout(()=>x.focus(),30); return; }
   if(t.id==='formClose') return closeForm();
   if(t.id==='supBtn') return SUP?supMenu():supLogin();
+  if(t.id==='fLog') return supLog();
   if(t.id==='supEnter'){ $('#infoToast')&&$('#infoToast').classList.remove('on'); return SUP?supMenu():supLogin(); }
   if(t.id==='fLogin'){ const c=$('#fCode').value.trim(); if(!c) return; if(!DATA_URL) return formMsg('لا يوجد رابط للجدول في هذه النسخة.',1);
     t.disabled=true; formMsg('جارٍ التحقق…');

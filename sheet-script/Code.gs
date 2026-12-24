@@ -256,6 +256,7 @@ function handle_(q) {
   if (sup.error) return { ok: false, error: sup.error, auth: true };
   if (q.op === 'login') return { ok: true, name: sup.name, role: sup.role };
   if (/^sup/.test(q.op) || q.op === 'setChief') return manage_(q, sup);
+  if (q.op === 'log') return log_(q);
   var lock = LockService.getDocumentLock();
   if (!lock.tryLock(25000)) return { ok: false, error: 'يجري تعديل آخر الآن. حاول بعد لحظات.' };
   try {
@@ -276,6 +277,20 @@ function handle_(q) {
     var v = save_({ people: after.data, cfg: after.cfg }, diff_(old.people, after.data), 'من التطبيق: ' + r.what, sup.name);
     return { ok: true, v: v, id: r.id || q.id, msg: r.what };
   } finally { lock.releaseLock(); }
+}
+
+// سجل التعديلات للمشرفين: أحدث ما في تبويب «سجل النشر» أولًا
+function log_(q) {
+  var sh = SpreadsheetApp.getActive().getSheetByName(LOG);
+  if (!sh || sh.getLastRow() < 2) return { ok: true, items: [] };
+  var n = Math.min(sh.getLastRow() - 1, Math.max(20, Math.min(Number(q.n) || 300, 1000)));
+  var v = sh.getRange(sh.getLastRow() - n + 1, 1, n, 7).getValues(), items = [];
+  for (var i = v.length - 1; i >= 0; i--) {
+    var t = v[i][0] instanceof Date ? v[i][0].toISOString() : String(v[i][0]);
+    var by = String(v[i][1] || ''); if (by.indexOf('@') >= 0) by = 'صاحب الجدول';
+    items.push({ t: t, by: by, what: String(v[i][2] || ''), a: Number(v[i][4]) || 0, c: Number(v[i][5]) || 0, h: Number(v[i][6]) || 0 });
+  }
+  return { ok: true, items: items };
 }
 
 /* --- الرموز --- */

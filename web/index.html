@@ -265,6 +265,7 @@ button.brand{background:none;border:0;padding:0;color:inherit;font:inherit;text-
 .fin::placeholder{color:rgba(255,255,255,.6)}
 .frow{display:flex;gap:18px}.fcol{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
 .fr{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
+.fsec{margin:14px 0 6px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22)}.fsec:first-of-type{border-top:0;padding-top:0}.fsh{margin:0 0 6px;font-family:var(--f-head,inherit);font-size:17px;color:#F3DDA6}
 .fq{margin:12px 0;padding:10px 12px;border:1px solid rgba(255,255,255,.18);border-radius:12px}.fq small{opacity:.75}
 .fr input{width:18px;height:18px;accent-color:#F3DDA6}
 .btn.wide{width:100%;margin-top:14px;padding:12px;font-size:1rem}
@@ -1159,14 +1160,23 @@ function formAdd(pid){
 }
 function formEdit(id){
   const p=P[id]; FORM={op:'edit',id};
+  const sps=(p.s||[]).filter(x=>P[x]);
+  const spBtn=x=>{ const k=kidsOf(id).filter(c=>P[c].f===x||P[c].m===x).length;
+    return `<button class="res" type="button" data-sa="spouse" data-id="${id}" data-sp="${x}"><span class="tx"><span class="nm">${esc(shortName(x))}${P[x].l?' · من خارج العائلة':''}</span><span class="ch">${k?k+' من الأبناء':'لا أبناء مسجلون'} · اضغط لترتيب الأبناء أو دمج المكرر</span></span></button>`; };
   openForm('تعديل بيانات',`<p class="fhint">${esc(shortName(id))} · ${id}</p>
+    <section class="fsec"><h4 class="fsh">١. البيانات الأساسية</h4>
     <label class="fl">الاسم</label><input class="fin" id="fName" value="${esc(p.n)}">
     <label class="fl">الجنس</label><div class="frow">${radios('fG',[['0','ذكر'],['1','أنثى']],p.g?'1':'0')}</div>
     <label class="fr"><input type="checkbox" id="fD"${p.d?' checked':''}> <span>${p.g?'متوفاة رحمها الله':'متوفى رحمه الله'}</span></label>
-    <label class="fl">${p.g?'أزواج':'زوجات'} من خارج العائلة (بلا أبناء مسجلين)</label><input class="fin" id="fOut" value="${esc(p.o||'')}" placeholder="افصل بين الأسماء بـ ;">
-    <p id="fMsg" class="fmsg"></p><button class="btn wide" type="button" id="fSave">حفظ ونشر</button>
-    <label class="fl">الوالدان</label><p class="fhint">إن كان الأب أو الأم من العائلة ومسجّلًا كأنه من خارجها، فاربطه هنا بشخصه في الشجرة.</p>
-    ${['f','m'].map(r=>{ const x=p[r]; return `<button class="res" type="button" data-link="${r}"><span class="tx"><span class="nm">${r==='f'?'الأب':'الأم'}: ${x&&P[x]?esc(shortName(x)):'غير مسجل'}${x&&P[x]&&P[x].l?' · من خارج العائلة':''}</span><span class="ch">اضغط لربط${r==='f'?'ه':'ها'} بشخص من الشجرة</span></span></button>`; }).join('')}`);
+    <label class="fl">${p.g?'أزواج':'زوجات'} من خارج العائلة بلا أبناء (أسماء فقط)</label><input class="fin" id="fOut" value="${esc(p.o||'')}" placeholder="افصل بين الأسماء بـ ;">
+    <p id="fMsg" class="fmsg"></p><button class="btn wide" type="button" id="fSave">حفظ البيانات الأساسية</button></section>
+    <section class="fsec"><h4 class="fsh">٢. ${p.g?'الزوج':'الزوجات'}</h4>
+    <p class="fhint">اضغط على ${p.g?'الزوج':'الزوجة'} لربط الأبناء ${p.g?'به':'بها'}، أو لتوحيد ${p.g?'زوج مسجّل':'زوجة مسجّلة'} مرتين.</p>
+    ${sps.map(spBtn).join('')||'<p class="fhint">لا يوجد زواج مسجّل.</p>'}
+    <button class="btn ghost wide" type="button" data-sa="spouse" data-id="${id}">+ ${p.g?'أضف زوجًا':'أضف زوجة'}</button></section>
+    <section class="fsec"><h4 class="fsh">٣. الوالدان</h4>
+    <p class="fhint">إن كان الأب أو الأم من العائلة ومسجّلًا كأنه من خارجها، فاربطه هنا بشخصه في الشجرة.</p>
+    ${['f','m'].map(r=>{ const x=p[r]; return `<button class="res" type="button" data-link="${r}"><span class="tx"><span class="nm">${r==='f'?'الأب':'الأم'}: ${x&&P[x]?esc(shortName(x)):'غير مسجل'}${x&&P[x]&&P[x].l?' · من خارج العائلة':''}</span><span class="ch">اضغط لربط${r==='f'?'ه':'ها'} بشخص من الشجرة</span></span></button>`; }).join('')}</section>`);
 }
 function formParent(id,role,picked){
   const p=P[id], oth=role==='m'?p.f:p.m, key=role==='m'?'m':'f';
@@ -1190,6 +1200,11 @@ function formSpouse(id,picked){
     const dupsOf=(a,b)=>(P[a].s||[]).filter(x=>P[x]&&P[x].l&&x!==b&&!!P[x].g===!!P[b].g);
     const dups=[...dupsOf(id,picked).map(x=>[x,picked]),...dupsOf(picked,id).map(x=>[x,id])];
     FORM.dups=dups.map(d=>d[0]);
+    const into=P[picked].l&&(p.s||[]).includes(picked)?(p.s||[]).filter(x=>P[x]&&!P[x].l&&x!==picked&&!!P[x].g===!!P[picked].g):[];
+    if(into.length) extra+=`<div class="fq"><p class="fl">هل ${esc(P[picked].n)} ${P[picked].g?'هي نفسها':'هو نفسه'} أحد ${p.g?'الأزواج':'الزوجات'} من العائلة؟</p>
+      ${into.map(y=>`<label class="fr"><input type="radio" name="fInto" value="${y}"> <span>نعم، ${P[picked].g?'هي':'هو'} ${esc(shortName(y))}</span></label>`).join('')}
+      <label class="fr"><input type="radio" name="fInto" value="" checked> <span>لا</span></label>
+      <p class="fhint">إن اخترت «نعم» نُقل الأبناء إلى ${P[picked].g?'الزوجة':'الزوج'} من العائلة وأُخفي المكرر.</p></div>`;
     if(dups.length) extra+=`<div class="fq">${(()=>{const f=P[dups[0][0]].g;return `<p class="fl">${f?'مسجّلة':'مسجّل'} من قبل ${f?'زوجة':'زوج'} من خارج العائلة. ${f?'هل هي الشخص نفسه؟':'هل هو الشخص نفسه؟'}</p>`})()}
       ${dups.map(([x,real])=>`<label class="fr"><input type="checkbox" class="fDup" value="${x}"> <span>نعم، <b>${esc(P[x].n)}</b> ${P[x].g?'زوجة':'زوج'} ${esc(shortName(real===picked?id:picked))} ${P[x].g?'هي نفسها':'هو نفسه'} ${esc(shortName(real))} <small>(${P[x].g?'أبناؤها':'أبناؤه'}: ${kidsTxt(kidsOf(x))})</small></span></label>`).join('')}
       <p class="fhint">إن أشّرت «نعم» نُقل الأبناء إلى ${esc(shortName(dups[0][1]))} دفعة واحدة وأُخفي المكرر. وإن لم تؤشر سُجّل زواجًا آخر ولم يتحرك أحد.</p></div>`;
@@ -1199,7 +1214,7 @@ function formSpouse(id,picked){
     if(ok.length) extra+=`<div class="fq"><p class="fl">من أبنائهما؟ <small>(${P[id].g?'آباؤهم':'أمهاتهم'} غير مسجلين)</small></p>
       ${ok.map(k=>`<label class="fr"><input type="checkbox" class="fKid" value="${k}"> <span>${esc(shortName(k))}</span></label>`).join('')}</div>`;
   }
-  openForm(p.g?'إضافة زوج':'إضافة زوجة',`<p class="fhint">${esc(shortName(id))}</p>
+  openForm(picked&&(p.s||[]).includes(picked)?'ترتيب الزواج والأبناء':(p.g?'إضافة زوج':'إضافة زوجة'),`<p class="fhint">${esc(shortName(id))}</p>
     <button class="res" type="button" id="fPickSp"><span class="tx"><span class="nm">${picked?esc(shortName(picked)):'من العائلة: ابحث بالاسم'}</span><span class="ch">${picked?'اضغط للتغيير':'للزواج بين أفراد الشجرة'}</span></span></button>
     ${picked?extra:`<label class="fl">أو من خارج العائلة</label><input class="fin" id="fSpName" placeholder="الاسم الكامل">`}
     <p id="fMsg" class="fmsg"></p><button class="btn wide" type="button" id="fSave">حفظ ونشر</button>`);
@@ -1216,7 +1231,7 @@ function supSave(){
     Object.assign(q,{parent:f.parent,name:$('#fName').value.trim(),g:+(document.querySelector('[name=fG]:checked')||{value:0}).value,d:$('#fD').checked,other:o==='new'?'':o,otherName:o==='new'?$('#fOName').value.trim():''});
     if(!q.name) return formMsg('اكتب اسم المولود.',1); if(o==='new'&&!q.otherName) return formMsg('اكتب الاسم، أو اختر «غير معروف».',1); }
   if(f.op==='edit') Object.assign(q,{id:f.id,name:$('#fName').value.trim(),g:+document.querySelector('[name=fG]:checked').value,d:$('#fD').checked,o:$('#fOut').value.trim()});
-  if(f.op==='spouse'){ Object.assign(q,{id:f.id,spouse:f.spouse,spouseName:f.spouse?'':$('#fSpName').value.trim(),same:[...document.querySelectorAll('.fDup:checked')].map(x=>x.value),kids:[...document.querySelectorAll('.fKid:checked')].map(x=>x.value)}); if(!q.spouse&&!q.spouseName) return formMsg('ابحث عن الزوج أو اكتب اسمه.',1); }
+  if(f.op==='spouse'){ const into=(document.querySelector('[name=fInto]:checked')||{}).value; Object.assign(q,{id:f.id,spouse:into||f.spouse,spouseName:f.spouse?'':$('#fSpName').value.trim(),same:into?[f.spouse]:[...document.querySelectorAll('.fDup:checked')].map(x=>x.value),kids:[...document.querySelectorAll('.fKid:checked')].map(x=>x.value)}); if(!q.spouse&&!q.spouseName) return formMsg('ابحث عن الزوج أو اكتب اسمه.',1); }
   if(f.op==='hide') q.id=f.id;
   if(f.op==='parent') Object.assign(q,{id:f.id,role:f.role,parent:f.parent,sibs:!!($('#fSibs')&&$('#fSibs').checked)});
   if(!navigator.onLine) return formMsg('لا يوجد اتصال بالإنترنت.',1);
@@ -1254,7 +1269,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.sm){ const op=t.dataset.sm; closeForm();
     const title={add:'إضافة مولود: اختر الأب أو الأم',edit:'تعديل: اختر الشخص',spouse:'إضافة زواج: اختر الشخص',hide:'إخفاء: اختر الشخص'}[op];
     return openPicker(title,id=>({add:formAdd,edit:formEdit,spouse:formSpouse,hide:formHide})[op](id)); }
-  if(t.dataset.sa){ const id=t.dataset.id; return ({add:formAdd,edit:formEdit,spouse:formSpouse,hide:formHide})[t.dataset.sa](id); }
+  if(t.dataset.sa){ const id=t.dataset.id; return ({add:formAdd,edit:formEdit,spouse:formSpouse,hide:formHide})[t.dataset.sa](id,t.dataset.sp); }
   if(t.id==='fPickSp'){ const id=FORM.id; closeForm(); return openPicker('اختر '+(P[id].g?'الزوج':'الزوجة'),x=>formSpouse(id,x)); }
   if(t.dataset.link){ const id=FORM.id, r=t.dataset.link; closeForm(); return openPicker('اختر '+(r==='m'?'الأم':'الأب')+' من الشجرة',x=>{
     if(!!P[x].g!==(r==='m')){ formEdit(id); return formMsg(r==='m'?'اختر أنثى للأم.':'اختر ذكرًا للأب.',1); } formParent(id,r,x); }); }

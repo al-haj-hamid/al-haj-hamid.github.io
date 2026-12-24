@@ -265,6 +265,7 @@ button.brand{background:none;border:0;padding:0;color:inherit;font:inherit;text-
 .fin::placeholder{color:rgba(255,255,255,.6)}
 .frow{display:flex;gap:18px}.fcol{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
 .fr{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
+.fq{margin:12px 0;padding:10px 12px;border:1px solid rgba(255,255,255,.18);border-radius:12px}.fq small{opacity:.75}
 .fr input{width:18px;height:18px;accent-color:#F3DDA6}
 .btn.wide{width:100%;margin-top:14px;padding:12px;font-size:1rem}
 .btn.danger{background:#F7B3A8;color:#5a1408}
@@ -1169,19 +1170,38 @@ function formEdit(id){
 }
 function formParent(id,role,picked){
   const p=P[id], oth=role==='m'?p.f:p.m, key=role==='m'?'m':'f';
-  const sibs=oth?LIST.filter(x=>x.i!==id&&x[role==='m'?'f':'m']===oth&&!x[key]&&!x.l):[];
+  const tmp=p[key]&&P[p[key]]&&P[p[key]].l?p[key]:'';
+  const sibs=LIST.filter(x=>x.i!==id&&!x.l&&(tmp?x[key]===tmp:(oth&&x[role==='m'?'f':'m']===oth&&!x[key])));
   FORM={op:'parent',id,role,parent:picked};
   openForm(role==='m'?'ربط الأم':'ربط الأب',`<p class="fhint">${esc(shortName(id))}</p>
     <p>${role==='m'?'أمه':'أبوه'}: <b>${esc(shortName(picked))}</b> (${picked})</p>
+    ${tmp?`<p class="fhint">وسيُخفى «${esc(P[tmp].n)}» ${P[tmp].g?'المسجّلة':'المسجّل'} من خارج العائلة إن لم يبق ${P[tmp].g?'لها أبناء، لأنها مكررة':'له أبناء، لأنه مكرر'}.</p>`:''}
     ${oth&&P[oth]?`<p class="fhint">ويُسجَّل زواجها بـ${esc(shortName(oth))}، ويُحذف الاسم المكتوب نصًا إن وُجد.</p>`.replace(/زواجها بـ/, role==='m'?'زواجها بـ':'زواجه بـ'):''}
-    ${sibs.length?`<label class="fr"><input type="checkbox" id="fSibs" checked> <span>وكذلك إخوته من ${role==='m'?'أبيه':'أمه'} بلا ${role==='m'?'أم':'أب'} مسجّل (${sibs.length}): ${sibs.slice(0,6).map(x=>esc(x.n.split(' ')[0])).join('، ')}${sibs.length>6?'…':''}</span></label>`:''}
+    ${sibs.length?`<label class="fr"><input type="checkbox" id="fSibs" checked> <span>وكذلك إخوته ${tmp?'المسجلون باسم '+(role==='m'?'أمهم':'أبيهم')+' «'+esc(P[tmp].n)+'»':'من '+(role==='m'?'أبيه':'أمه')+' بلا '+(role==='m'?'أم':'أب')+' مسجّل'} (${sibs.length}): ${sibs.slice(0,6).map(x=>esc(x.n)).join('، ')}${sibs.length>6?'…':''}</span></label>`:''}
     <p id="fMsg" class="fmsg"></p><button class="btn wide" type="button" id="fSave">حفظ ونشر</button>`);
 }
 function formSpouse(id,picked){
   const p=P[id]; FORM={op:'spouse',id,spouse:picked||''};
+  const first=x=>esc(P[x].n);
+  const kidsTxt=a=>a.length?a.slice(0,6).map(first).join('، ')+(a.length>6?'…':''):'بلا أبناء مسجلين';
+  let extra='';
+  if(picked){
+    // أزواج مسجلون من خارج العائلة قد يكونون الشخص المختار نفسه (مكررين)
+    const dupsOf=(a,b)=>(P[a].s||[]).filter(x=>P[x]&&P[x].l&&x!==b&&!!P[x].g===!!P[b].g);
+    const dups=[...dupsOf(id,picked).map(x=>[x,picked]),...dupsOf(picked,id).map(x=>[x,id])];
+    FORM.dups=dups.map(d=>d[0]);
+    if(dups.length) extra+=`<div class="fq">${(()=>{const f=P[dups[0][0]].g;return `<p class="fl">${f?'مسجّلة':'مسجّل'} من قبل ${f?'زوجة':'زوج'} من خارج العائلة. ${f?'هل هي الشخص نفسه؟':'هل هو الشخص نفسه؟'}</p>`})()}
+      ${dups.map(([x,real])=>`<label class="fr"><input type="checkbox" class="fDup" value="${x}"> <span>نعم، <b>${esc(P[x].n)}</b> ${P[x].g?'زوجة':'زوج'} ${esc(shortName(real===picked?id:picked))} ${P[x].g?'هي نفسها':'هو نفسه'} ${esc(shortName(real))} <small>(${P[x].g?'أبناؤها':'أبناؤه'}: ${kidsTxt(kidsOf(x))})</small></span></label>`).join('')}
+      <p class="fhint">إن أشّرت «نعم» نُقل الأبناء إلى ${esc(shortName(dups[0][1]))} دفعة واحدة وأُخفي المكرر. وإن لم تؤشر سُجّل زواجًا آخر ولم يتحرك أحد.</p></div>`;
+    // أبناء أحد الزوجين ليس لهم والد آخر مسجل
+    const orphans=(a,b)=>kidsOf(a).filter(k=>!P[k][P[b].g?'m':'f']);
+    const ok=[...orphans(id,picked),...orphans(picked,id)];
+    if(ok.length) extra+=`<div class="fq"><p class="fl">من أبنائهما؟ <small>(${P[id].g?'آباؤهم':'أمهاتهم'} غير مسجلين)</small></p>
+      ${ok.map(k=>`<label class="fr"><input type="checkbox" class="fKid" value="${k}"> <span>${esc(shortName(k))}</span></label>`).join('')}</div>`;
+  }
   openForm(p.g?'إضافة زوج':'إضافة زوجة',`<p class="fhint">${esc(shortName(id))}</p>
     <button class="res" type="button" id="fPickSp"><span class="tx"><span class="nm">${picked?esc(shortName(picked)):'من العائلة: ابحث بالاسم'}</span><span class="ch">${picked?'اضغط للتغيير':'للزواج بين أفراد الشجرة'}</span></span></button>
-    <label class="fl">أو من خارج العائلة</label><input class="fin" id="fSpName" placeholder="الاسم الكامل"${picked?' disabled':''}>
+    ${picked?extra:`<label class="fl">أو من خارج العائلة</label><input class="fin" id="fSpName" placeholder="الاسم الكامل">`}
     <p id="fMsg" class="fmsg"></p><button class="btn wide" type="button" id="fSave">حفظ ونشر</button>`);
 }
 function formHide(id){
@@ -1196,7 +1216,7 @@ function supSave(){
     Object.assign(q,{parent:f.parent,name:$('#fName').value.trim(),g:+(document.querySelector('[name=fG]:checked')||{value:0}).value,d:$('#fD').checked,other:o==='new'?'':o,otherName:o==='new'?$('#fOName').value.trim():''});
     if(!q.name) return formMsg('اكتب اسم المولود.',1); if(o==='new'&&!q.otherName) return formMsg('اكتب الاسم، أو اختر «غير معروف».',1); }
   if(f.op==='edit') Object.assign(q,{id:f.id,name:$('#fName').value.trim(),g:+document.querySelector('[name=fG]:checked').value,d:$('#fD').checked,o:$('#fOut').value.trim()});
-  if(f.op==='spouse'){ Object.assign(q,{id:f.id,spouse:f.spouse,spouseName:f.spouse?'':$('#fSpName').value.trim()}); if(!q.spouse&&!q.spouseName) return formMsg('ابحث عن الزوج أو اكتب اسمه.',1); }
+  if(f.op==='spouse'){ Object.assign(q,{id:f.id,spouse:f.spouse,spouseName:f.spouse?'':$('#fSpName').value.trim(),same:[...document.querySelectorAll('.fDup:checked')].map(x=>x.value),kids:[...document.querySelectorAll('.fKid:checked')].map(x=>x.value)}); if(!q.spouse&&!q.spouseName) return formMsg('ابحث عن الزوج أو اكتب اسمه.',1); }
   if(f.op==='hide') q.id=f.id;
   if(f.op==='parent') Object.assign(q,{id:f.id,role:f.role,parent:f.parent,sibs:!!($('#fSibs')&&$('#fSibs').checked)});
   if(!navigator.onLine) return formMsg('لا يوجد اتصال بالإنترنت.',1);

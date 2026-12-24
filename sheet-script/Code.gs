@@ -449,6 +449,8 @@ function opEdit_(t, q, undo) {
   return { what: 'عُدّل ' + get_(t, q.id, 'الاسم') + ' (' + q.id + '): ' + ch.join('، ') };
 }
 // زواج: {id, spouse: id} أو {id, spouseName}
+//   same: [ids] أزواج مسجلون من خارج العائلة هم أنفسهم الزوج المختار (مكررون): يُنقل أبناؤهم وأزواجهم إليه ويُخفَون.
+//   kids: [ids] أبناء أحد الزوجين ليس لهم والد آخر مسجل: يُربطون بالزوج الآخر.
 function opSpouse_(t, q, sup, undo) {
   if (!t.row[q.id]) return { error: 'الشخص غير موجود.' };
   var other = q.spouse && t.row[q.spouse] ? q.spouse : '';
@@ -457,8 +459,43 @@ function opSpouse_(t, q, sup, undo) {
     other = newRow_(t, { 'الاسم': nm, 'الجنس': get_(t, q.id, 'الجنس') === 'أنثى' ? 'ذكر' : 'أنثى', 'الطبقة': 'زوج/زوجة من خارج الذرية', 'ملاحظات': stamp_(sup) }, undo);
   }
   if (other === q.id) return { error: 'لا يكون الشخص زوجًا لنفسه.' };
+  if (get_(t, other, 'الجنس') === get_(t, q.id, 'الجنس')) return { error: 'الزوجان من جنس واحد في الجدول؛ صحّح الجنس أولًا.' };
+  var extra = [];
+  (q.same || []).forEach(function (dup) {
+    if (!dup || !t.row[dup] || dup === q.id || dup === other) return;
+    var real = get_(t, dup, 'الجنس') === get_(t, other, 'الجنس') ? other : q.id, mate = real === other ? q.id : other;
+    if (spouses_(t, mate).indexOf(dup) < 0) return;
+    if ((get_(t, dup, 'الطبقة') || 'الذرية') === 'الذرية') return;
+    var key = get_(t, dup, 'الجنس') === 'أنثى' ? 'الأم_id' : 'الأب_id', moved = 0;
+    Object.keys(t.row).forEach(function (id) { if (get_(t, id, key) === dup) { setv_(t, id, key, real, undo); moved++; } });
+    spouses_(t, dup).forEach(function (s) {
+      if (!t.row[s]) return;
+      setv_(t, s, 'الأزواج_id', spouses_(t, s).filter(function (x) { return x !== dup; }).join(';'), undo);
+      if (s !== real) addSpouseId_(t, s, real, undo);
+    });
+    setv_(t, dup, 'الأزواج_id', '', undo);
+    setv_(t, dup, 'مخفي', 'نعم', undo);
+    setv_(t, dup, 'ملاحظات', ('مكرر: هو ' + get_(t, real, 'الاسم') + ' (' + real + ')، نُقل أبناؤه إليه | ' + get_(t, dup, 'ملاحظات')).replace(/ \| $/, ''), undo);
+    extra.push('وُحِّد ' + get_(t, dup, 'الاسم') + ' (' + dup + ') مع ' + get_(t, real, 'الاسم') + (moved ? ' ونُقل ' + moved + ' من الأبناء' : ''));
+  });
+  var nk = 0;
+  (q.kids || []).forEach(function (k) {
+    if (!t.row[k]) return;
+    var fa = get_(t, k, 'الأب_id'), mo = get_(t, k, 'الأم_id');
+    var par = fa === q.id || fa === other ? fa : (mo === q.id || mo === other ? mo : '');
+    if (!par) return;
+    var to = par === q.id ? other : q.id, key = get_(t, to, 'الجنس') === 'أنثى' ? 'الأم_id' : 'الأب_id';
+    if (get_(t, k, key)) return;
+    setv_(t, k, key, to, undo); nk++;
+  });
+  if (nk) extra.push('ورُبط ' + nk + ' من الأبناء بالزوجين');
   addSpouseId_(t, q.id, other, undo);
-  return { id: other, what: 'زواج ' + get_(t, q.id, 'الاسم') + ' (' + q.id + ') و' + (q.spouseName || get_(t, other, 'الاسم')) + ' (' + other + ')' };
+  return { id: other, what: 'زواج ' + get_(t, q.id, 'الاسم') + ' (' + q.id + ') و' + (q.spouseName || get_(t, other, 'الاسم')) + ' (' + other + ')' + (extra.length ? '، ' + extra.join('، ') : '') };
+}
+function spouses_(t, id) { return get_(t, id, 'الأزواج_id').split(';').map(function (s) { return s.trim(); }).filter(String); }
+function setv_(t, id, name, value, undo) {
+  if (!t.col[name]) return;
+  set_(t, t.row[id], name, value, undo); t.vals[t.row[id] - 1][t.col[name] - 1] = value;
 }
 // ربط الأب أو الأم بشخص من الشجرة: {id, role: 'f'|'m', parent: id, sibs: true = وإخوته من الوالد الآخر غير المربوطين}
 // يربط الوالدين زوجين، ويحذف من «أزواج من خارج الشجرة» عند كليهما الاسم المكتوب نصًا لبعضهما.
@@ -477,13 +514,22 @@ function opParent_(t, q, undo) {
   if (cur === q.parent) return { error: 'مربوط به من قبل.' };
   if (cur && t.row[cur] && (get_(t, cur, 'الطبقة') || 'الذرية') === 'الذرية') return { error: 'له ' + (q.role === 'm' ? 'أم' : 'أب') + ' من الذرية مربوط من قبل؛ يُغيَّر من الجدول فقط.' };
   var other = get_(t, q.id, okey), who = [q.id];
-  if (q.sibs && other) Object.keys(t.row).forEach(function (id) {
-    if (id !== q.id && get_(t, id, okey) === other && !get_(t, id, key)) who.push(id);
+  var temp = cur && t.row[cur] ? cur : '';   // والد مؤقت من خارج العائلة يُستبدل بالحقيقي
+  if (q.sibs) Object.keys(t.row).forEach(function (id) {
+    if (id === q.id) return;
+    var c = get_(t, id, key);
+    if (temp ? c === temp : (other && get_(t, id, okey) === other && !c)) who.push(id);
   });
   who.forEach(function (id) {
     set_(t, t.row[id], key, q.parent, undo); t.vals[t.row[id] - 1][t.col[key] - 1] = q.parent;
   });
   var extra = '';
+  if (temp && !Object.keys(t.row).some(function (id) { return get_(t, id, key) === temp; })) {   // لم يبق له أبناء: هو مكرر
+    spouses_(t, temp).forEach(function (s) { if (t.row[s]) setv_(t, s, 'الأزواج_id', spouses_(t, s).filter(function (x) { return x !== temp; }).join(';'), undo); });
+    setv_(t, temp, 'الأزواج_id', '', undo); setv_(t, temp, 'مخفي', 'نعم', undo);
+    setv_(t, temp, 'ملاحظات', ('مكرر: هو ' + get_(t, q.parent, 'الاسم') + ' (' + q.parent + ') | ' + get_(t, temp, 'ملاحظات')).replace(/ \| $/, ''), undo);
+    extra = '، وأُخفي ' + get_(t, temp, 'الاسم') + ' (' + temp + ') المكرر';
+  }
   if (other && t.row[other] && other !== q.parent) {
     addSpouseId_(t, q.parent, other, undo);
     var drop = function (a, b) {   // يحذف من نص أزواج a ما فيه الاسم الأول لـ b
@@ -491,7 +537,7 @@ function opParent_(t, q, undo) {
       if (!first || !t.col[col]) return;
       var cur = get_(t, a, col); if (!cur) return;
       var keep = cur.split(';').map(function (x) { return x.trim(); }).filter(function (x) { return x && (' ' + x + ' ').indexOf(' ' + first + ' ') < 0; });
-      if (keep.join(' ; ') !== cur) { set_(t, t.row[a], col, keep.join(' ; '), undo); t.vals[t.row[a] - 1][t.col[col] - 1] = keep.join(' ; '); extra = '، وحُذف الاسم المكتوب نصًا'; }
+      if (keep.join(' ; ') !== cur) { set_(t, t.row[a], col, keep.join(' ; '), undo); t.vals[t.row[a] - 1][t.col[col] - 1] = keep.join(' ; '); extra += '، وحُذف الاسم المكتوب نصًا'; }
     };
     drop(other, q.parent); drop(q.parent, other);
   }
